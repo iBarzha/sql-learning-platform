@@ -23,6 +23,26 @@ logger = logging.getLogger(__name__)
 SESSION_TTL = 15 * 60  # 15 minutes
 CLEANUP_INTERVAL = 60  # check every 60 seconds
 MAX_SESSIONS = 100  # hard cap on concurrent sessions
+
+
+def _student_config(db_type: str):
+    """Credentials of the restricted role that runs student queries on ``db_type``.
+
+    There is deliberately no fallback to the administrative account: a sandbox
+    that has no restricted role must refuse to run student code instead of
+    quietly running it with full privileges.
+    """
+    from .pool import SANDBOX_DATABASES
+
+    config = SANDBOX_DATABASES.get(f'{db_type}_student')
+    if config is None:
+        raise DatabaseConnectionError(
+            f'Restricted role for {db_type} is not configured: '
+            'student queries are never run with administrative credentials'
+        )
+    return config
+
+
 def owned_by(session, user_id) -> bool:
     """True when the session has no owner or belongs to user_id.
 
@@ -341,8 +361,8 @@ class SessionManager:
         from psycopg2 import extensions
 
         config = SANDBOX_DATABASES['postgresql']
-
-        student_config = SANDBOX_DATABASES.get('postgresql_student')
+        # Resolved first: without the restricted role nothing is created at all.
+        student_config = _student_config('postgresql')
 
         # Admin connection to create schema + grant to sandbox_student
         admin_conn = psycopg2.connect(
@@ -359,28 +379,26 @@ class SessionManager:
                 from psycopg2 import sql as psql
                 cur.execute(psql.SQL('CREATE SCHEMA IF NOT EXISTS {}').format(
                     psql.Identifier(isolation_id)))
-                # Grant privileges to sandbox_student (defense-in-depth)
-                if student_config:
-                    cur.execute(psql.SQL('GRANT ALL ON SCHEMA {} TO sandbox_student').format(
-                        psql.Identifier(isolation_id)))
-                    cur.execute(psql.SQL('ALTER DEFAULT PRIVILEGES IN SCHEMA {} '
-                        'GRANT ALL ON TABLES TO sandbox_student').format(
-                        psql.Identifier(isolation_id)))
-                    cur.execute(psql.SQL('ALTER DEFAULT PRIVILEGES IN SCHEMA {} '
-                        'GRANT ALL ON SEQUENCES TO sandbox_student').format(
-                        psql.Identifier(isolation_id)))
+                # The schema is handed over to the restricted role
+                cur.execute(psql.SQL('GRANT ALL ON SCHEMA {} TO sandbox_student').format(
+                    psql.Identifier(isolation_id)))
+                cur.execute(psql.SQL('ALTER DEFAULT PRIVILEGES IN SCHEMA {} '
+                    'GRANT ALL ON TABLES TO sandbox_student').format(
+                    psql.Identifier(isolation_id)))
+                cur.execute(psql.SQL('ALTER DEFAULT PRIVILEGES IN SCHEMA {} '
+                    'GRANT ALL ON SEQUENCES TO sandbox_student').format(
+                    psql.Identifier(isolation_id)))
         finally:
             admin_conn.close()
 
-        # Create executor — use restricted sandbox_student if available
-        use_config = student_config or config
+        # Student queries always run as the restricted role
         executor_class = get_executor('postgresql')
         executor = executor_class(
-            host=use_config.host,
-            port=use_config.port,
-            database=use_config.database,
-            user=use_config.user,
-            password=use_config.password,
+            host=student_config.host,
+            port=student_config.port,
+            database=student_config.database,
+            user=student_config.user,
+            password=student_config.password,
         )
         executor.connect()
 
@@ -416,7 +434,8 @@ class SessionManager:
         import pymysql
 
         config = SANDBOX_DATABASES['mariadb']
-        student_config = SANDBOX_DATABASES.get('mariadb_student')
+        # Resolved first: without the restricted user nothing is created at all.
+        student_config = _student_config('mariadb')
 
         # Admin connection (root) to create database and grant access
         import os
@@ -438,12 +457,11 @@ class SessionManager:
                     f"GRANT ALL PRIVILEGES ON `{safe_id}`.* "
                     f"TO '{config.user}'@'%'"
                 )
-                # Grant to restricted student user (defense-in-depth)
-                if student_config:
-                    cur.execute(
-                        f"GRANT ALL PRIVILEGES ON `{safe_id}`.* "
-                        f"TO 'sandbox_student'@'%'"
-                    )
+                # Grant to the restricted student user
+                cur.execute(
+                    f"GRANT ALL PRIVILEGES ON `{safe_id}`.* "
+                    f"TO 'sandbox_student'@'%'"
+                )
                 cur.execute('FLUSH PRIVILEGES')
         finally:
             admin_conn.close()
@@ -478,14 +496,13 @@ class SessionManager:
                 )
         admin_executor.disconnect()
 
-        # Now create the actual executor with restricted student user
-        use_config = student_config or config
+        # Student queries always run as the restricted user
         executor = executor_class(
-            host=use_config.host,
-            port=use_config.port,
+            host=student_config.host,
+            port=student_config.port,
             database=isolation_id,
-            user=use_config.user,
-            password=use_config.password,
+            user=student_config.user,
+            password=student_config.password,
         )
         executor.connect()
         return executor

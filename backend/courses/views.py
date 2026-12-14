@@ -449,7 +449,7 @@ class DatasetViewSet(viewsets.ModelViewSet):
         return queryset.distinct()
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+        if self.action in ['create', 'update', 'partial_update', 'destroy', 'generate']:
             return [IsAuthenticated(), IsInstructor()]
         return [IsAuthenticated()]
 

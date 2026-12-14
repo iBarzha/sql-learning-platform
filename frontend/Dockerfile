@@ -14,7 +14,7 @@ ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 # Stage 2: Serve with nginx
-FROM nginx:alpine
+FROM nginx:1.31.8-alpine
 
 # Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html

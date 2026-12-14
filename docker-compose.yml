@@ -1,7 +1,7 @@
 services:
   # Main PostgreSQL database
   db:
-    image: postgres:15-alpine
+    image: postgres:15.19-alpine
     container_name: sql-learning-db
     environment:
       POSTGRES_DB: ${DB_NAME:-sql_learning}
@@ -158,7 +158,7 @@ services:
   # ============================================
 
   sandbox-postgres:
-    image: postgres:15-alpine
+    image: postgres:15.19-alpine
     container_name: sql-sandbox-postgres
     environment:
       POSTGRES_DB: sandbox
@@ -182,7 +182,7 @@ services:
       - sql-learning-sandbox
 
   sandbox-mariadb:
-    image: mariadb:10.11
+    image: mariadb:10.11.19
     container_name: sql-sandbox-mariadb
     environment:
       MARIADB_DATABASE: sandbox
@@ -207,7 +207,7 @@ services:
       - sql-learning-sandbox
 
   sandbox-mongodb:
-    image: mongo:7.0
+    image: mongo:7.0.43
     container_name: sql-sandbox-mongodb
     environment:
       MONGO_INITDB_DATABASE: sandbox
@@ -227,7 +227,7 @@ services:
       - sql-learning-sandbox
 
   sandbox-redis:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine
     container_name: sql-sandbox-redis
     mem_limit: 64m
     restart: unless-stopped
@@ -246,7 +246,7 @@ services:
 
   # Redis for session metadata (cross-worker recovery)
   session-redis:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine
     container_name: sql-session-redis
     command: redis-server --appendonly yes
     volumes:
