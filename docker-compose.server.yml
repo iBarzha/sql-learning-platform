@@ -35,7 +35,7 @@ x-entrypoint-caps: &entrypoint-caps
 
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:15.19-alpine
     environment:
       POSTGRES_DB: sql_learning
       POSTGRES_USER: postgres
@@ -150,7 +150,7 @@ services:
   # The backend looks the sandboxes up by the container names of the main compose file;
   # the aliases give these containers the same names inside the sandbox network only.
   sandbox-postgres:
-    image: postgres:15-alpine
+    image: postgres:15.19-alpine
     environment:
       POSTGRES_DB: sandbox
       POSTGRES_USER: sandbox
@@ -176,7 +176,7 @@ services:
           - sql-sandbox-postgres
 
   sandbox-mariadb:
-    image: mariadb:10.11
+    image: mariadb:10.11.19
     command: ["--local-infile=0"]
     environment:
       MARIADB_DATABASE: sandbox
@@ -204,7 +204,7 @@ services:
           - sql-sandbox-mariadb
 
   sandbox-mongodb:
-    image: mongo:7.0
+    image: mongo:7.0.43
     # No server-side JavaScript: $where, $function and $accumulator are refused by the server.
     command: ["mongod", "--noscripting", "--bind_ip_all"]
     environment:
@@ -228,7 +228,7 @@ services:
           - sql-sandbox-mongodb
 
   sandbox-redis:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine
     command: ["redis-server", "/etc/redis/sandbox.conf"]
     volumes:
       - ./docker/sandbox-redis.conf:/etc/redis/sandbox.conf:ro
@@ -252,7 +252,7 @@ services:
 
   # Session metadata of the backend. Own network: the sandboxes must not be able to reach it.
   session-redis:
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${SESSION_REDIS_PASSWORD}"]
     volumes:
       - session_redis:/data

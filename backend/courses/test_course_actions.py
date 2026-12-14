@@ -130,6 +130,13 @@ class GenerateDatasetStatusTests(APITestCase):
         self.assertIn(resp.status_code, (status.HTTP_503_SERVICE_UNAVAILABLE, status.HTTP_502_BAD_GATEWAY))
         self.assertTrue(resp.data['detail'])
 
+    def test_student_cannot_generate(self):
+        student = User.objects.create_user(
+            email='s@test.com', password='x', role=User.Role.STUDENT, first_name='S', last_name='S')
+        self.client.force_authenticate(student)
+        resp = self.client.post('/api/datasets/generate/', {'topic': 'library'}, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+
 
 class DeleteCourseTests(APITestCase):
     def setUp(self):
