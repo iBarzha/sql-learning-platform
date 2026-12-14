@@ -65,6 +65,9 @@ $COMPOSE build
 echo "Starting services..."
 $COMPOSE up -d --remove-orphans
 wait_for backend 240
+# nginx resolves the backend address once, at start. When only the backend container was
+# recreated, the old web container would keep proxying to the previous address (502).
+$COMPOSE restart web
 
 if [ "$FIRST_RUN" = 1 ]; then
     echo "Loading the demo accounts and courses..."
